@@ -1,30 +1,32 @@
 # H3LatentPlayer
 
-Автономная нода ComfyUI для просмотра видео из латентов MiniMax H3. Открывает `.h3latent` через системный диалог, декодирует превью через TAEH3 и показывает JPEG-кадры прямо на холсте ComfyUI. Работает без KJNodes и запуска очереди.
+A standalone ComfyUI node for previewing video from MiniMax H3 latents. Open a `.h3latent` file with the system file picker and watch TAEH3-decoded JPEG frames directly on the ComfyUI canvas. No KJNodes installation or workflow execution is required.
 
-![H3LatentPlayer в ComfyUI с загруженным демонстрационным латентом](docs/h3latentplayer.png)
+![H3LatentPlayer in ComfyUI with a demo latent loaded](docs/h3latentplayer.png)
 
-## Установка
+## Installation
 
-1. Клонируйте репозиторий как `ComfyUI/custom_nodes/H3LatentPlayer`.
-2. Поместите `taeh3.safetensors` в `ComfyUI/models/vae_approx`.
-3. Перезапустите ComfyUI и добавьте **H3LatentPlayer** из категории **video**.
+1. Clone this repository into `ComfyUI/custom_nodes/H3LatentPlayer`.
+2. Place `taeh3.safetensors` in `ComfyUI/models/vae_approx`.
+3. Restart ComfyUI and add **H3LatentPlayer** from the **video** category.
 
-## Просмотр
+## Usage
 
-Нажмите **Open .h3latent**. После загрузки файл обрабатывается на сервере ComfyUI, и плеер начинает показ по мере готовности JPEG. До выбора файла область предпросмотра имеет пропорции 16:9. После загрузки она принимает пропорции видео и заполняется кадром без чёрных полос, обрезки и растяжения. Высота ноды подстраивается под превью, управление и информацию о файле.
+Click **Open .h3latent** and choose a file. The ComfyUI server decodes the latent, and the player starts as JPEG frames become available. The preview starts at 16:9 and switches to the video's aspect ratio once its dimensions are known. The node resizes vertically to fit the preview, controls, and file details.
 
-Под кадром расположены иконки предыдущего кадра, воспроизведения и паузы, остановки, следующего кадра и повтора. Пауза сохраняет позицию. Остановка возвращает к первому кадру. Покадровые кнопки с двойными стрелками и чертой ставят просмотр на паузу. Активный повтор подсвечивается, а полоса под кнопками позволяет перейти к нужному кадру.
+Use the buttons below the preview to step backward or forward, play, pause, stop, or toggle looping. Pausing keeps the current frame. Stopping returns to the first frame. Stepping pauses playback. The loop button is highlighted when looping is enabled. Drag the seek bar to jump to any available frame.
 
-- `preview_fps` задаёт частоту шкалы исходного видео и меняет скорость без повторного декодирования.
-- `jpeg_quality` задаёт качество JPEG.
-- `max_resolution` ограничивает длинную сторону. Значение 0 сохраняет полное разрешение.
-- Плеер показывает разрешение, длину JPEG-секвенции, оценку исходного числа кадров и длительность. Если FPS отсутствует в метаданных, используется 24 fps.
+- `preview_fps` adjusts playback speed on the source timeline without decoding again.
+- `jpeg_quality` controls JPEG compression quality.
+- `max_resolution` limits the longer edge of the preview in pixels. Set it to 0 for full resolution.
+- The details line shows the filename, resolution, preview frame count, estimated source frame count, and duration. If the file has no frame-rate metadata, the player assumes 24 fps.
 
-Распространённый покадровый TAEH3 даёт один кадр предпросмотра на временной шаг латента. Для стандартной временной сетки H3 плеер пересчитывает хронометраж исходного видео по сетке 17k+5 и распределяет JPEG по её длительности. Для AV-файлов воспроизводится видеодорожка.
+Framewise TAEH3 weights produce one preview frame per latent timestep. For latents on the standard H3 temporal grid, the player estimates source duration using the 17k+5 frame pattern and spreads the preview frames across that duration. For files containing both video and audio latents, playback uses the video track.
 
-## Происхождение кода
+## Credits and license
 
-Покадровый декодер адаптирован из [tiny_vae.py в ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes/blob/ab72eda7ffad6280422d71ab7d54d3fb87c0ba18/nodes/tiny_vae.py). Сохранена сборка декодера из весов Kijai, подряд декодируемые кадры сразу записываются в JPEG. Окно и настройки основаны на [Model Preview Override](https://github.com/kijai/ComfyUI-KJNodes/blob/ab72eda7ffad6280422d71ab7d54d3fb87c0ba18/web/js/preview_override/preview_override.js). Лицензия — [GPL v3](LICENSE).
+The framewise decoder is adapted from ComfyUI-KJNodes. It builds the decoder from the checkpoint and writes each decoded frame to JPEG. The preview panel and settings draw on Model Preview Override. [KJNodes decoder](https://github.com/kijai/ComfyUI-KJNodes/blob/ab72eda7ffad6280422d71ab7d54d3fb87c0ba18/nodes/tiny_vae.py) · [Model Preview Override](https://github.com/kijai/ComfyUI-KJNodes/blob/ab72eda7ffad6280422d71ab7d54d3fb87c0ba18/web/js/preview_override/preview_override.js)
 
-[Требования и критерии приёмки](PRD.md)
+H3LatentPlayer is licensed under [GPL v3](LICENSE).
+
+[Product requirements and acceptance criteria (Russian)](PRD.md)
