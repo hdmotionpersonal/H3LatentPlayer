@@ -5,13 +5,28 @@ import { api } from "../../scripts/api.js";
 
 const route = id => "/h3latentplayer/" + id;
 
+const icons = {
+    play: "M8 4l12 8-12 8z",
+    pause: "M7 5h3v14H7z M14 5h3v14h-3z",
+    stop: "M6 6h12v12H6z",
+    previous: "M4 5v14 M13 5l-8 7 8 7z M21 5l-8 7 8 7z",
+    next: "M20 5v14 M3 5l8 7-8 7z M11 5l8 7-8 7z",
+    loop: "M4 10V8a3 3 0 0 1 3-3h12l-3-3 M19 5l-3 3 M20 14v2a3 3 0 0 1-3 3H5l3 3 M5 19l3-3",
+};
+
+function paintIcon(button, glyph, label) {
+    button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="' + icons[glyph] + '"/></svg>';
+    button.title = label;
+    button.setAttribute("aria-label", label);
+}
+
 app.registerExtension({
     name: "H3LatentPlayer",
     nodeCreated(node) {
         if (node.comfyClass !== "H3LatentPlayer") return;
 
         const panel = document.createElement("div");
-        panel.style.cssText = "display:grid;gap:6px;padding:6px;color:var(--input-text);font:12px sans-serif";
+        panel.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:6px;box-sizing:border-box;color:var(--input-text);font:12px sans-serif";
         const button = (parent, label, action) => {
             const element = document.createElement("button");
             element.type = "button";
@@ -29,10 +44,10 @@ app.registerExtension({
         const canvas = document.createElement("canvas");
         canvas.width = 320;
         canvas.height = 180;
-        canvas.style.cssText = "width:100%;height:200px;object-fit:contain;background:#111";
+        canvas.style.cssText = "display:block;width:100%;height:auto;aspect-ratio:16 / 9;background:#111";
         const context = canvas.getContext("2d");
         const controls = document.createElement("div");
-        controls.style.cssText = "display:flex;gap:6px;align-items:center";
+        controls.style.cssText = "display:flex;gap:4px;align-items:center;justify-content:center";
         const scrub = document.createElement("input");
         scrub.type = "range";
         scrub.min = "0";
@@ -43,7 +58,28 @@ app.registerExtension({
         const status = document.createElement("div");
         status.setAttribute("role", "status");
         panel.append(name, canvas, controls, scrub, details, status);
-        node.addDOMWidget("h3_preview", "h3_preview", panel, { serialize: false });
+        const host = document.createElement("div");
+        host.append(panel);
+        node.addDOMWidget("h3_preview", "h3_preview", host, {
+            serialize: false,
+            getMinHeight: () => panel.offsetHeight || 210,
+        });
+
+        let layoutFrame = 0;
+        function fitNode() {
+            cancelAnimationFrame(layoutFrame);
+            layoutFrame = requestAnimationFrame(() => {
+                const width = Math.max(230, node.size[0]);
+                const height = Math.ceil(node.computeSize()[1]);
+                if (node.size[0] !== width || Math.abs(node.size[1] - height) > 1) {
+                    node.setSize([width, height]);
+                    node.setDirtyCanvas(true, true);
+                }
+            });
+        }
+        const observer = new ResizeObserver(fitNode);
+        observer.observe(panel);
+        fitNode();
 
         const settings = key => node.widgets.find(widget => widget.name === key)?.value;
         let session;
@@ -53,23 +89,43 @@ app.registerExtension({
         let lastTick = 0;
         let animation = 0;
         let disposed = false;
-        const play = button(controls, "Play", () => {
+        const transport = (glyph, label, action) => {
+            const control = button(controls, "", action);
+            control.style.cssText = "display:grid;place-items:center;width:29px;height:26px;padding:0;border:1px solid #666;border-radius:4px;background:#292929;color:inherit;cursor:pointer";
+            paintIcon(control, glyph, label);
+            return control;
+        };
+        const previousFrame = transport("previous", "Previous frame", () => seek(index - 1));
+        const play = transport("play", "Play", () => {
             if (!session?.info.ready) return;
+            if (!playing && index === session.info.total - 1) seek(0);
             setPlaying(!playing);
         });
-        button(controls, "−1 frame", () => seek(index - 1));
-        button(controls, "+1 frame", () => seek(index + 1));
-        const loop = document.createElement("input");
-        loop.type = "checkbox";
-        loop.checked = true;
-        const loopLabel = document.createElement("label");
-        loopLabel.append(loop, " Loop");
-        controls.append(loopLabel);
+        const stop = transport("stop", "Stop", () => seek(0));
+        const nextFrame = transport("next", "Next frame", () => seek(index + 1));
+        let looping = true;
+        const loop = transport("loop", "Loop", () => {
+            looping = !looping;
+            updateLoop();
+            update();
+        });
+        function updateLoop() {
+            loop.setAttribute("aria-pressed", String(looping));
+            loop.style.background = looping ? "#35576e" : "#292929";
+        }
+        function setTransportEnabled(enabled) {
+            for (const control of [previousFrame, play, stop, nextFrame, loop, scrub]) {
+                control.disabled = !enabled;
+                control.style.opacity = enabled ? "1" : "0.45";
+            }
+        }
+        updateLoop();
+        setTransportEnabled(false);
         scrub.oninput = () => seek(Number(scrub.value));
 
         function setPlaying(value) {
             playing = value;
-            play.textContent = value ? "Pause" : "Play";
+            paintIcon(play, value ? "pause" : "play", value ? "Pause" : "Play");
             lastTick = 0;
         }
 
@@ -86,12 +142,14 @@ app.registerExtension({
         function update() {
             if (!session) return;
             const { info, images } = session;
+            setTransportEnabled(Boolean(info.ready));
+            if (info.width && info.height) canvas.style.aspectRatio = info.width + " / " + info.height;
             scrub.max = String(Math.max(0, info.ready - 1));
             scrub.value = String(index);
             const wanted = new Set();
             for (let offset = -1; offset < 12; offset++) {
                 let next = index + offset;
-                if (loop.checked && info.state === "done") {
+                if (looping && info.state === "done") {
                     next = (next + info.ready) % info.ready;
                 }
                 if (next < 0 || next >= info.ready) continue;
@@ -144,7 +202,7 @@ app.registerExtension({
             let next = index + 1;
             if (next >= session.info.ready) {
                 if (session.info.state !== "done") return;
-                if (!loop.checked) {
+                if (!looping) {
                     setPlaying(false);
                     return;
                 }
@@ -177,6 +235,8 @@ app.registerExtension({
             scrub.max = scrub.value = "0";
             details.textContent = "";
             name.textContent = chosen.name;
+            canvas.style.aspectRatio = "16 / 9";
+            setTransportEnabled(false);
             context.clearRect(0, 0, canvas.width, canvas.height);
             status.textContent = "Uploading…";
             const signal = owner.abort.signal;
@@ -204,6 +264,7 @@ app.registerExtension({
                 if (session !== owner) return;
                 setPlaying(false);
                 status.textContent = error.message;
+                setTransportEnabled(false);
                 close();
             }
         }
@@ -225,6 +286,8 @@ app.registerExtension({
         const previous = node.onRemoved;
         node.onRemoved = function (...args) {
             disposed = true;
+            observer.disconnect();
+            cancelAnimationFrame(layoutFrame);
             cancelAnimationFrame(animation);
             close();
             return previous?.apply(this, args);
