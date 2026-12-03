@@ -2,6 +2,8 @@
 
 Автономная нода ComfyUI для просмотра видео из латентов MiniMax H3. Открывает `.h3latent` через системный диалог, декодирует превью через TAEH3 и показывает JPEG-кадры прямо на холсте ComfyUI. Работает без KJNodes и запуска очереди.
 
+![H3LatentPlayer в ComfyUI с загруженным демонстрационным латентом](docs/h3latentplayer.png)
+
 ## Установка
 
 1. Клонируйте репозиторий как `ComfyUI/custom_nodes/H3LatentPlayer`.
