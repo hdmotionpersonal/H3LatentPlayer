@@ -6,6 +6,7 @@ import { api } from "../../scripts/api.js";
 const route = id => "/h3latentplayer/" + id;
 
 const icons = {
+    open: "M3 18V6a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v2 M3 18l3-8h15l-3 8z",
     play: "M8 4l12 8-12 8z",
     pause: "M7 5h3v14H7z M14 5h3v14h-3z",
     stop: "M6 6h12v12H6z",
@@ -38,9 +39,10 @@ app.registerExtension({
         const file = document.createElement("input");
         file.type = "file";
         file.accept = ".h3latent";
-        button(panel, "Open .h3latent", () => file.click());
-        const name = document.createElement("div");
-        name.style.overflowWrap = "anywhere";
+        const openButton = button(panel, "", () => file.click());
+        openButton.style.cssText = "display:flex;align-items:center;justify-content:center;gap:7px;min-height:28px;padding:3px 8px;border:1px solid #666;border-radius:4px;background:#292929;color:inherit;font:inherit;cursor:pointer";
+        paintIcon(openButton, "open", "Open .h3latent");
+        openButton.append("Open .h3latent");
         const canvas = document.createElement("canvas");
         canvas.width = 320;
         canvas.height = 180;
@@ -55,9 +57,10 @@ app.registerExtension({
         scrub.value = "0";
         scrub.setAttribute("aria-label", "Seek to frame");
         const details = document.createElement("div");
+        details.style.overflowWrap = "anywhere";
         const status = document.createElement("div");
         status.setAttribute("role", "status");
-        panel.append(name, canvas, controls, scrub, details, status);
+        panel.append(canvas, controls, scrub, details, status);
         const host = document.createElement("div");
         host.append(panel);
         node.addDOMWidget("h3_preview", "h3_preview", host, {
@@ -175,7 +178,7 @@ app.registerExtension({
                 const preview = info.previewWidth && (info.previewWidth !== info.width || info.previewHeight !== info.height)
                     ? " · preview " + info.previewWidth + " × " + info.previewHeight : "";
                 const fps = info.fps + (info.fpsKnown ? " fps" : " fps assumed");
-                details.textContent = source + preview + " · " + (index + 1) + " / " + info.total
+                details.textContent = session.name + " · " + source + preview + " · " + (index + 1) + " / " + info.total
                     + " preview frames" + (info.sourceTotal
                         ? " · " + info.sourceTotal + " source frames · " + (info.sourceTotal / info.fps).toFixed(2) + " s · " + fps
                         : " · source duration unavailable");
@@ -228,13 +231,12 @@ app.registerExtension({
             close();
             const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
                 byte => byte.toString(16).padStart(2, "0")).join("");
-            const owner = { id, abort: new AbortController(), images: new Map(), info: {} };
+            const owner = { id, name: chosen.name, abort: new AbortController(), images: new Map(), info: {} };
             session = owner;
             index = 0;
             setPlaying(true);
             scrub.max = scrub.value = "0";
-            details.textContent = "";
-            name.textContent = chosen.name;
+            details.textContent = chosen.name;
             canvas.style.aspectRatio = "16 / 9";
             setTransportEnabled(false);
             context.clearRect(0, 0, canvas.width, canvas.height);
