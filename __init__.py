@@ -53,7 +53,7 @@ class H3LatentPlayer:
         video = tracks.get("video")
         audio = tracks.get("audio")
         if add_empty_audio_to_latent and video is not None and audio is None:
-            audio = empty_audio_for_video(video)
+            video, audio = add_empty_audio(video)
         samples = NestedTensor([video, audio]) if video is not None and audio is not None else next(iter(tracks.values()))
         return (
             {"samples": samples},
@@ -69,13 +69,17 @@ jobs = {}
 worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="h3-preview")
 
 
-def empty_audio_for_video(video):
+def add_empty_audio(video):
     # MiniMax H3 uses 17 video frames per five latent steps, with a five-frame prefix.
     steps = video.shape[2]
-    frame_count = 1 if steps == 1 else 5 + max(0, (steps - 2) // 5) * 17
+    padding = (2 - steps) % 5
+    if padding:
+        tail = video[:, :, -1:].expand(-1, -1, padding, -1, -1)
+        video = torch.cat((video, tail), dim=2)
+    frame_count = 5 + (video.shape[2] - 2) // 5 * 17
     # H3 video runs at 24 fps and its audio VAE uses 40 latent steps per second.
     audio_steps = round(frame_count * 40 / 24)
-    return video.new_zeros((video.shape[0], 32, 2, audio_steps))
+    return video, video.new_zeros((video.shape[0], 32, 2, audio_steps))
 
 
 def input_path(relative):
