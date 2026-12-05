@@ -1,6 +1,6 @@
 # H3LatentPlayer
 
-A standalone ComfyUI node for previewing video from MiniMax H3 latents. Open a `.h3latent` file with the system file picker and watch TAEH3-decoded JPEG frames directly on the ComfyUI canvas. No KJNodes installation or workflow execution is required.
+A standalone ComfyUI node for previewing video from MiniMax H3 latents. Open a `.h3latent` file with the system file picker and watch TAEH3-decoded JPEG frames directly on the ComfyUI canvas. Preview works without KJNodes or running the graph. The same node can also load latents for downstream nodes.
 
 ![H3LatentPlayer in ComfyUI with a demo latent loaded](docs/h3latentplayer.png)
 
@@ -22,6 +22,20 @@ Use the buttons below the preview to step backward or forward, play, pause, stop
 - The details line shows the filename, resolution, preview frame count, estimated source frame count, and duration. If the file has no frame-rate metadata, the player assumes 24 fps.
 
 Framewise TAEH3 weights produce one preview frame per latent timestep. For latents on the standard H3 temporal grid, the player estimates source duration using the 17k+5 frame pattern and spreads the preview frames across that duration. For files containing both video and audio latents, playback uses the video track.
+
+## Use as a latent loader
+
+Choose a file with **Open .h3latent**, connect any of the three `LATENT` outputs, then queue the workflow.
+
+| Output | Value |
+| --- | --- |
+| **Latent** | Both tracks as a ComfyUI nested latent, or the single track present in the file |
+| **Video Only** | The original video latent |
+| **Audio Only** | The original audio latent |
+
+The graph receives the stored tensors directly. TAEH3 is used for visual preview. An audio-only file can be used in the graph and shows **Audio-only latent** in the player. A downstream node connected to a missing track receives a descriptive execution error.
+
+Uploads are stored under `ComfyUI/input/h3latentplayer`. The workflow stores the relative path in `latent_file`. Keep the file at that path when reopening the workflow or moving it to another ComfyUI installation.
 
 ## Credits and license
 

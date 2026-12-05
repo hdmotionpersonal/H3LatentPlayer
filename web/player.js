@@ -86,7 +86,6 @@ app.registerExtension({
 
         const settings = key => node.widgets.find(widget => widget.name === key)?.value;
         let session;
-        let selected;
         let index = 0;
         let playing = false;
         let lastTick = 0;
@@ -227,28 +226,34 @@ app.registerExtension({
             }
         }
 
-        async function open(chosen) {
+        async function open(chosen, source = "") {
             close();
             const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
                 byte => byte.toString(16).padStart(2, "0")).join("");
-            const owner = { id, name: chosen.name, abort: new AbortController(), images: new Map(), info: {} };
+            const pathWidget = node.widgets.find(widget => widget.name === "latent_file");
+            if (chosen) pathWidget.value = "";
+            const owner = { id, name: chosen?.name ?? source.split("/").at(-1), abort: new AbortController(), images: new Map(), info: {} };
             session = owner;
             index = 0;
             setPlaying(true);
             scrub.max = scrub.value = "0";
-            details.textContent = chosen.name;
+            details.textContent = owner.name;
             canvas.style.aspectRatio = "16 / 9";
             setTransportEnabled(false);
             context.clearRect(0, 0, canvas.width, canvas.height);
-            status.textContent = "Uploading…";
+            status.textContent = chosen ? "Uploading…" : "Preparing preview…";
             const signal = owner.abort.signal;
             const params = new URLSearchParams({
                 quality: Math.round(settings("jpeg_quality")),
                 resolution: Math.round(settings("max_resolution")),
             });
             try {
+                params.set(chosen ? "filename" : "source", chosen?.name ?? source);
                 const upload = await api.fetchApi(route(id) + "?" + params, { method: "POST", body: chosen, signal });
                 if (!upload.ok) throw Error(await upload.text());
+                const saved = await upload.json();
+                if (session !== owner) return;
+                pathWidget.value = saved.source;
                 while (session === owner) {
                     const response = await api.fetchApi(route(id), { signal });
                     if (!response.ok) throw Error(await response.text());
@@ -257,9 +262,9 @@ app.registerExtension({
                     const { state, ready, total, error } = owner.info;
                     if (state === "error") throw Error(error);
                     status.textContent = state === "encoding" ? "Preparing frames " + ready + " / " + total
-                        : { queued: "Waiting for TAEH3…", decoding: "Decoding with TAEH3…", done: "" }[state];
+                        : { queued: "Waiting for TAEH3…", decoding: "Decoding with TAEH3…", done: "", audio: "Audio-only latent" }[state];
                     update();
-                    if (state === "done") break;
+                    if (state === "done" || state === "audio") break;
                     await new Promise(resolve => setTimeout(resolve, 180));
                 }
             } catch (error) {
@@ -272,7 +277,7 @@ app.registerExtension({
         }
 
         file.onchange = () => {
-            selected = file.files[0];
+            const selected = file.files[0];
             file.value = "";
             if (selected) open(selected);
         };
@@ -282,9 +287,19 @@ app.registerExtension({
             const previous = widget.callback;
             widget.callback = function (...args) {
                 previous?.apply(this, args);
-                if (selected) open(selected);
+                const source = settings("latent_file");
+                if (source) open(null, source);
             };
         }
+        const configure = node.onConfigure;
+        node.onConfigure = function (...args) {
+            const result = configure?.apply(this, args);
+            queueMicrotask(() => {
+                const source = settings("latent_file");
+                if (!disposed && !session && source) open(null, source);
+            });
+            return result;
+        };
         const previous = node.onRemoved;
         node.onRemoved = function (...args) {
             disposed = true;
