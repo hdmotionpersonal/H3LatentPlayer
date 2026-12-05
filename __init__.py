@@ -35,7 +35,10 @@ class H3LatentPlayer:
             "preview_fps": ("FLOAT", {"default": 24, "min": 1, "max": 120}),
             "jpeg_quality": ("INT", {"default": 85, "min": 1, "max": 100}),
             "max_resolution": ("INT", {"default": 768, "min": 0, "max": 8192}),
-        }, "optional": {"latent_file": ("STRING", {"default": ""})}}
+        }, "optional": {
+            "latent_file": ("STRING", {"default": ""}),
+            "add_empty_audio_to_latent": ("BOOLEAN", {"default": False, "label_on": "enabled", "label_off": "disabled"}),
+        }}
 
     @classmethod
     def IS_CHANGED(cls, latent_file="", **kwargs):
@@ -44,11 +47,13 @@ class H3LatentPlayer:
         except (OSError, ValueError):
             return float("nan")
 
-    def execute(self, latent_file="", **kwargs):
+    def execute(self, latent_file="", add_empty_audio_to_latent=False, **kwargs):
         path = input_path(latent_file)
         tracks, _ = read_latent(path)
         video = tracks.get("video")
         audio = tracks.get("audio")
+        if add_empty_audio_to_latent and video is not None and audio is None:
+            audio = empty_audio_for_video(video)
         samples = NestedTensor([video, audio]) if video is not None and audio is not None else next(iter(tracks.values()))
         return (
             {"samples": samples},
@@ -62,6 +67,15 @@ WEB_DIRECTORY = "./web"
 routes = PromptServer.instance.routes
 jobs = {}
 worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="h3-preview")
+
+
+def empty_audio_for_video(video):
+    # MiniMax H3 uses 17 video frames per five latent steps, with a five-frame prefix.
+    steps = video.shape[2]
+    frame_count = 1 if steps == 1 else 5 + max(0, (steps - 2) // 5) * 17
+    # H3 video runs at 24 fps and its audio VAE uses 40 latent steps per second.
+    audio_steps = round(frame_count * 40 / 24)
+    return video.new_zeros((video.shape[0], 32, 2, audio_steps))
 
 
 def input_path(relative):

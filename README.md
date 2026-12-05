@@ -33,7 +33,7 @@ Choose a file with **Open .h3latent**, connect any of the three `LATENT` outputs
 | **Video Only** | The original video latent |
 | **Audio Only** | The original audio latent |
 
-The graph receives the stored tensors directly. TAEH3 is used for visual preview. An audio-only file can be used in the graph and shows **Audio-only latent** in the player. A downstream node connected to a missing track receives a descriptive execution error.
+The graph receives the stored tensors directly. TAEH3 is used for visual preview. An audio-only file can be used in the graph and shows **Audio-only latent** in the player. A downstream node connected to a missing track receives a descriptive execution error. Enable **Add empty audio to latent** to fill a missing audio track in a video file with duration-matched zero H3 latents. **Latent** then returns a combined video/audio latent and **Audio Only** returns the generated track. Existing audio takes precedence.
 
 Uploads are stored under `ComfyUI/input/h3latentplayer`. The workflow stores the relative path in `latent_file`. Keep the file at that path when reopening the workflow or moving it to another ComfyUI installation.
 

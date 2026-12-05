@@ -25,6 +25,8 @@ app.registerExtension({
     name: "H3LatentPlayer",
     nodeCreated(node) {
         if (node.comfyClass !== "H3LatentPlayer") return;
+        const emptyAudio = node.widgets.find(widget => widget.name === "add_empty_audio_to_latent");
+        if (emptyAudio) emptyAudio.label = "Add empty audio to latent";
 
         const panel = document.createElement("div");
         panel.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:6px;box-sizing:border-box;color:var(--input-text);font:12px sans-serif";
