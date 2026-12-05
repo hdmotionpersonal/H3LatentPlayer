@@ -110,7 +110,9 @@ def read_latent(path, requested=None, headers_only=False):
             if kind in seen:
                 raise ValueError(f"Duplicate {kind} track.")
             seen.add(kind)
-            if not headers_only and (requested is None or requested == kind):
+            if headers_only:
+                tracks[kind] = shape
+            elif requested is None or requested == kind:
                 tracks[kind] = file.get_tensor(key)
         return tracks, file.metadata() or {}
 
@@ -217,6 +219,7 @@ async def upload(request):
             source = input_path(relative)
             if not source.is_file():
                 raise web.HTTPNotFound(text="Saved latent file was not found.")
+            tracks, _ = read_latent(source, headers_only=True)
         else:
             name = request.query.get("filename", "source.h3latent")
             if not name or any(c in name for c in '/\\:<>|"*?') or Path(name).suffix.lower() != ".h3latent":
@@ -231,7 +234,7 @@ async def upload(request):
                         if preview.cancel.is_set():
                             raise web.HTTPGone()
                         output.write(chunk)
-                read_latent(staging, headers_only=True)
+                tracks, _ = read_latent(staging, headers_only=True)
                 os.replace(staging, source)
             finally:
                 staging.unlink(missing_ok=True)
@@ -244,7 +247,7 @@ async def upload(request):
         jobs.pop(job_id, None)
         preview.directory.cleanup()
         raise
-    return web.json_response({"id": job_id, "source": relative})
+    return web.json_response({"id": job_id, "source": relative, "hasAudio": "audio" in tracks})
 
 
 @routes.get("/h3latentplayer/{job}")

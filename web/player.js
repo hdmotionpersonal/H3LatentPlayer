@@ -27,6 +27,13 @@ app.registerExtension({
         if (node.comfyClass !== "H3LatentPlayer") return;
         const emptyAudio = node.widgets.find(widget => widget.name === "add_empty_audio_to_latent");
         if (emptyAudio) emptyAudio.label = "Add empty audio to latent";
+        function setEmptyAudioDisabled(disabled) {
+            if (!emptyAudio) return;
+            emptyAudio.disabled = disabled;
+            emptyAudio.options ??= {};
+            emptyAudio.options.disabled = disabled;
+            node.setDirtyCanvas(true, true);
+        }
 
         const panel = document.createElement("div");
         panel.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:6px;box-sizing:border-box;color:var(--input-text);font:12px sans-serif";
@@ -234,6 +241,7 @@ app.registerExtension({
                 byte => byte.toString(16).padStart(2, "0")).join("");
             const pathWidget = node.widgets.find(widget => widget.name === "latent_file");
             if (chosen) pathWidget.value = "";
+            setEmptyAudioDisabled(true);
             const owner = { id, name: chosen?.name ?? source.split("/").at(-1), abort: new AbortController(), images: new Map(), info: {} };
             session = owner;
             index = 0;
@@ -256,6 +264,7 @@ app.registerExtension({
                 const saved = await upload.json();
                 if (session !== owner) return;
                 pathWidget.value = saved.source;
+                setEmptyAudioDisabled(saved.hasAudio);
                 while (session === owner) {
                     const response = await api.fetchApi(route(id), { signal });
                     if (!response.ok) throw Error(await response.text());
@@ -273,6 +282,7 @@ app.registerExtension({
                 if (session !== owner) return;
                 setPlaying(false);
                 status.textContent = error.message;
+                if (!pathWidget.value) setEmptyAudioDisabled(false);
                 setTransportEnabled(false);
                 close();
             }
